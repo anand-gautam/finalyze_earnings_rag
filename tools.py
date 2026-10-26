@@ -1,5 +1,4 @@
 
-''' Function-calling tools for live company data'''
 import json
 from typing import Any
 import yfinance as yf
@@ -33,7 +32,7 @@ TOOL_SCHEMA = {
 YF_ALIASES = {"BRK-A": "BRK-B", "BF-B": "BF.B"}
 
 
-def get_company_fundamentals(symbol: str, include_income_statement: bool = False) -> dict:
+def get_company_fundamentals(symbol: str, include_income_statement: bool = True) -> dict:
     sym = YF_ALIASES.get(str(symbol).strip().upper(), str(symbol).strip().upper())
     try:
         info = yf.Ticker(sym).info or {}
@@ -101,5 +100,5 @@ def dispatch(name: str, arguments: str | dict) -> Any:
 
 
 
-# if __name__ == "__main__":
-    # print(get_company_fundamentals(symbol="MSFT"))
+if __name__ == "__main__":
+    print(get_company_fundamentals(symbol="MSFT"))
