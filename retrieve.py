@@ -95,6 +95,7 @@ class EarningsRetriever:
 
     def _build_filter_mask(self, symbol, year, topic_id, sentiment_min, sentiment_max):
         """Create a boolean mask for filtering chunks based on metadata."""
+        # if present -> : True | Rest all -> False
         if self.chunks.empty:
             return pd.Series([True])  # Allow all if no metadata
 
@@ -132,6 +133,7 @@ class EarningsRetriever:
 
         # 1. Pre-filter using Pandas to get the set of allowed UIDs
         mask = self._build_filter_mask(symbol, year, topic_id, sentiment_min, sentiment_max)
+        # takes the True mask, omits false. Picks the uuid of True mask, converts to str, converts Series to list
         allowed_uids = set(self.chunks[mask]["uid"].astype(str).tolist())
         print(f"[DEBUG] allowed_uids count: {len(allowed_uids)}")
 
@@ -162,13 +164,13 @@ class EarningsRetriever:
 
         for rank, doc in enumerate(faiss_kept):
             uid = str(doc.metadata["uid"])
-            fused_scores[uid] = fused_scores.get(uid, 0) + 1 / (rank + 60) + 0.05 * _same_symbol_bonus(doc)
+            fused_scores[uid] = fused_scores.get(uid, 0) + 1 / (rank + 60) + 0.05 * _same_symbol_bonus(doc)  #60 -> smoothing constant; 0.05 -> weight of the symbol bonus
 
         for rank, doc in enumerate(bm25_kept):
             uid = str(doc.metadata["uid"])
             fused_scores[uid] = fused_scores.get(uid, 0) + 1 / (rank + 60) + 0.05 * _same_symbol_bonus(doc)
 
-        ranked_uids = sorted(fused_scores, key=fused_scores.get, reverse=True)[:20]
+        ranked_uids = sorted(fused_scores, key=fused_scores.get, reverse=True)[:20]  #computational compromise
 
         # Reconstruct Document objects from the two lists for reranking
         # Create a lookup dict for quick access
@@ -204,3 +206,46 @@ class EarningsRetriever:
                 "uid": m.get("uid", "N/A")
             })
         return results
+
+
+
+
+
+
+
+
+
+
+
+# -- Review for double counting in symbol bonus
+# f a document appears in both faiss_kept and bm25_kept, it receives the 0.05 symbol bonus twice (once in each loop).
+# This means a document matching your target symbol that finished dead-last in both lists would get a total bonus of 0.10. This is mathematically huge—it completely overwrites the pure search results and will force mediocre chunks to the top of your list simply because they matched the stock symbol.
+
+    # # 4. Reciprocal Rank Fusion (RRF) to combine FAISS and BM25 results
+    # fused_scores = {}
+    #
+    # # Loop 1: Accumulate pure RRF from FAISS
+    # for rank, doc in enumerate(faiss_kept):
+    #     uid = str(doc.metadata["uid"])
+    #     fused_scores[uid] = fused_scores.get(uid, 0) + 1 / (rank + 60)
+    #
+    # # Loop 2: Accumulate pure RRF from BM25
+    # for rank, doc in enumerate(bm25_kept):
+    #     uid = str(doc.metadata["uid"])
+    #     fused_scores[uid] = fused_scores.get(uid, 0) + 1 / (rank + 60)
+    #
+    # # Create a single lookup dict for quick access and deduplication
+    # doc_lookup = {}
+    # for d in faiss_kept + bm25_kept:
+    #     uid = str(d.metadata["uid"])
+    #     if uid not in doc_lookup:
+    #         doc_lookup[uid] = d
+    #
+    # # Apply the symbol bonus exactly once per discovered document
+    # for uid, doc in doc_lookup.items():
+    #     if uid in fused_scores:
+    #         fused_scores[uid] += 0.05 * _same_symbol_bonus(doc)
+    #
+    # # Select the top 20 candidates
+    # ranked_uids = sorted(fused_scores, key=fused_scores.get, reverse=True)[:20]
+    # candidates = [doc_lookup[uid] for uid in ranked_uids if uid in doc_lookup]
