@@ -122,7 +122,7 @@ else:
     fetch_fundamentals = None
 
 # Backward-compatible alias for older call sites.
-get_company_fundamentals = fetch_fundamentals
+# get_company_fundamentals = fetch_fundamentals
 
 # def generate_answer_with_tools(query, context, max_tol_rounds=3, force_tool=False):
 #     """

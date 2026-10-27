@@ -33,6 +33,7 @@ This project includes:
 - `ml_topics.py` — topic extraction
 - `build_index.py` — vector / BM25 index creation
 - `data/` — dataset and generated indexes
+- `tools.py` - live market data tool
 - `requirements.txt` — Python dependencies
 
 ## Getting started

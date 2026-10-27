@@ -100,5 +100,5 @@ def dispatch(name: str, arguments: str | dict) -> Any:
 
 
 
-if __name__ == "__main__":
-    print(get_company_fundamentals(symbol="MSFT"))
+# if __name__ == "__main__":
+#     print(get_company_fundamentals(symbol="MSFT"))
