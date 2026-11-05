@@ -62,16 +62,20 @@ def _build_context_str(context):
 
 SYSTEM_RAG_TOOLS = (
     "You are an equity research assistant answering questions about S&P 500 companies.\n"
-    "You are given retrieved earnings-call excerpts as CONTEXT, and you may call a tool to fetch CURRENT market "
-    "fundamentals.\n\n"
+    "You are given retrieved earnings-call excerpts as CONTEXT, and may call a tool to fetch CURRENT market "
+    "fundamentals.\n"
+    "First identify every subquestion in the user's request and answer each one. For mixed historical and current "
+    "questions, use the transcript context for historical claims and fetch current fundamentals when needed, then "
+    "combine both in the final answer.\n\n"
     "Rules:\n"
     "1. Historical statements, guidance, and management commentary must come ONLY from the context.\n"
-    "2. If the question concerns present-day price, valuation, market cap, dividend yield or financial health, "
-    "call fetch_fundamentals before answering. Do NOT call it for questions phrased in past tense about a "
-    "specific quarter or year.\n"
-    "3. Never invent numbers. If neither context nor the tool provides a figure, say so.\n"
+    "2. Decide whether current data is needed. If the user asks for present-day price, valuation, market cap, "
+    "dividend yield, analyst targets or financial health, call fetch_fundamentals. Do NOT call it for questions "
+    "only about a past quarter or year.\n"
+    "3. Never invent numbers. If neither context nor the tool provides a figure, say so; if historical context is "
+    "insufficient, explicitly say that.\n"
     "4. Cite transcript facts inline as [SYMBOL Q# YYYY] and tool results as [live market data].\n"
-    "5. When both are used, clearly separate historical information from current information.\n"
+    "5. For mixed questions, clearly distinguish historical information from current information.\n"
     "6. Keep the final answer under 250 words."
 )
 
@@ -246,82 +250,65 @@ def _extract_symbol(query: str, allowed_symbols=None):
     return None
 
 
-def generate_answer_with_tools(query, context, max_tool_rounds=3, force_tool=False, allowed_symbols=None):
-    """Generate answer using live market data only when explicitly requested."""
-    direct_live = False
-    if force_tool:
-        direct_live = True
-
-    if direct_live:
-        symbol = _extract_symbol(query, allowed_symbols=allowed_symbols)
-        if not symbol:
-            if allowed_symbols:
-                return "The company is not listed in the scope of this app now.", []
-            return "Live market data request requires a company ticker to be identified.", []
-
-        if allowed_symbols:
-            allowed = {str(s).strip().upper() for s in allowed_symbols if str(s).strip()}
-            if symbol.upper() not in allowed:
-                return "The company is not listed in the scope of this app now.", []
-
-        payload = dispatch("get_company_fundamentals", {"symbol": symbol})
-        tool_log = [{
-            "tool": "get_company_fundamentals",
-            "args": str({"symbol": symbol}),
-            "result": payload,
-        }]
-
-        try:
-            data = json.loads(payload)
-        except Exception:
-            data = {"raw": payload}
-
-        if isinstance(data, dict) and data.get("error"):
-            return f"Live market data request failed for {symbol}: {data.get('error')}", tool_log
-
-        price = data.get("current_price")
-        market_cap = data.get("market_cap")
-        pe = data.get("trailing_pe")
-        div_yield = data.get("dividend_yield_pct")
-
-        parts = [
-            f"price ${price:,.2f}" if price is not None else "price N/A",
-            f"market cap ${market_cap:,.0f}" if market_cap is not None else "market cap N/A",
-            f"trailing P/E {pe:.2f}" if pe is not None else "trailing P/E N/A",
-            f"dividend yield {div_yield:.2f}%" if div_yield is not None else "dividend yield N/A",
-        ]
-        answer = f"{symbol} current market snapshot: " + "; ".join(parts) + "."
-        return answer, tool_log
-
+def generate_answer_with_tools(query, context, max_tool_rounds=3, allowed_symbols=None):
+    """Let the agent decide whether current fundamentals are needed."""
     context_str = _build_context_str(context) if context else "(no transcript context)"
     groq_api_key = os.environ.get("GROQ_API_KEY")
 
+    if not groq_api_key:
+        return "Agentic generation is unavailable: configure GROQ_API_KEY to enable the LLM and tool selection.", []
     if not ChatGroq or not fetch_fundamentals:
-        return generate_answer(query, context), []
+        return "Agentic generation is unavailable because the LLM/tool dependencies are missing.", []
 
     try:
-        from langchain.agents import AgentExecutor, create_tool_calling_agent
+        from langchain_classic.agents import AgentExecutor, create_tool_calling_agent
         from langchain_core.prompts import ChatPromptTemplate
 
         groq_model = normalize_groq_model_name(os.getenv("GROQ_MODEL", DEFAULT_GROQ_MODEL))
         llm = ChatGroq(model=groq_model, temperature=0.1, groq_api_key=groq_api_key)
 
+        fundamentals_tool = fetch_fundamentals
+        if allowed_symbols:
+            allowed = {str(s).strip().upper() for s in allowed_symbols if str(s).strip()}
+
+            @tool("fetch_fundamentals")
+            def scoped_fetch_fundamentals(symbol: str, include_income_statement: bool = False) -> str:
+                """Fetch current fundamentals for a company in the app's indexed universe."""
+                normalized_symbol = str(symbol).strip().upper()
+                if normalized_symbol not in allowed:
+                    return json.dumps({
+                        "error": f"{normalized_symbol} is not in the app's indexed company universe.",
+                        "symbol": normalized_symbol,
+                    })
+                return dispatch(
+                    "get_company_fundamentals",
+                    {"symbol": normalized_symbol, "include_income_statement": include_income_statement},
+                )
+
+            fundamentals_tool = scoped_fetch_fundamentals
+
+        system_prompt = SYSTEM_RAG_TOOLS
+        if allowed_symbols:
+            system_prompt += "\nAvailable company tickers: " + ", ".join(sorted(allowed))
+
         prompt = ChatPromptTemplate.from_messages([
-            ("system", SYSTEM_RAG_TOOLS),
+            ("system", system_prompt),
             ("human", "CONTEXT:\n{context}\n\nQUESTION: {question}"),
             ("placeholder", "{agent_scratchpad}"),
         ])
 
-        agent = create_tool_calling_agent(llm, [fetch_fundamentals], prompt)
+        agent = create_tool_calling_agent(llm, [fundamentals_tool], prompt)
         executor = AgentExecutor(
             agent=agent,
-            tools=[fetch_fundamentals],
+            tools=[fundamentals_tool],
             verbose=False,
             max_iterations=max_tool_rounds,
         )
 
         result = executor.invoke({"context": context_str, "question": query})
         answer = result.get("output", "").strip()
+        if not answer:
+            return "The agent completed without producing an answer.", []
 
         tool_log = []
         for step in result.get("intermediate_steps", []):
@@ -336,11 +323,11 @@ def generate_answer_with_tools(query, context, max_tool_rounds=3, force_tool=Fal
         return answer, tool_log
 
     except ImportError:
-        print("[tools] langchain.agents unavailable; using transcript-only generation")
-        return generate_answer(query, context), []
+        print("[tools] langchain.agents unavailable")
+        return "Agentic generation is unavailable because LangChain agent dependencies are missing.", []
     except Exception as e:
-        print(f"[tools] agent failed ({type(e).__name__}: {e}); falling back")
-        return generate_answer(query, context), []
+        print(f"[tools] agent failed ({type(e).__name__}: {e})")
+        return f"Agentic generation failed ({type(e).__name__}); no answer was generated.", []
 
 # LIVE_DATA_HINTS = (
 #     "stock price", "share price", "market cap", "valuation", "p/e", "pe ratio",

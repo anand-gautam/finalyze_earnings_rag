@@ -30,18 +30,12 @@ except Exception:  # pragma: no cover - the app only runs in a Streamlit environ
 
 try:
     from retrieve import EarningsRetriever
-    from generate import generate_answer, generate_answer_with_tools, generate_answer_react, needs_live_data, _extract_symbol
+    from generate import generate_answer_with_tools, _extract_symbol
 except Exception:  # pragma: no cover - optional dependencies may be missing
     EarningsRetriever = None
 
-    def generate_answer(query, context):
-        return "LLM generation is unavailable because dependencies are missing."
-
-    def generate_answer_with_tools(query, context, max_tool_rounds=3, force_tool=False, allowed_symbols=None):
-        return "Tool-calling generation is unavailable.", []
-
-    def needs_live_data(query):
-        return False
+    def generate_answer_with_tools(query, context, max_tool_rounds=3, allowed_symbols=None):
+        return "Agentic answer generation is unavailable because dependencies are missing.", []
 
     def _extract_symbol(query, allowed_symbols=None):
         return None
@@ -140,7 +134,7 @@ if st is not None:
     st.sidebar.markdown(f"**{len(filtered):,}** chunks match")
 
     st.markdown('<h1 class="main-header">📊 Finalyze</h1>', unsafe_allow_html=True)
-    st.caption("Earnings RAG application to analyze and query financial earnings reports")
+    st.caption("Earnings RAG application: the agent uses transcript evidence and fetches live fundamentals when needed.")
 
     def render_live_data_cards(tool_log):
         if not tool_log:
@@ -207,12 +201,6 @@ if st is not None:
         q = st.text_input("Question", placeholder="e.g., What is NVDA saying about AI datacenter capex?")
         top_k = st.slider("Top-K results", 3, 10, 5)
 
-        include_live_data = st.toggle(
-            "Include live data",
-            value=False,
-            help="Optional: show current company fundamentals as supplemental context alongside the transcript answer.",
-        )
-
         if st.button("🔍 Retrieve & Generate", type="primary") and q:
             with st.spinner("Retrieving..."):
                 r = get_retriever()
@@ -241,21 +229,7 @@ if st is not None:
                     sentiment_max=sent_range[1],
                 )
 
-            if not ctx:
-                if include_live_data:
-                    with st.spinner("Fetching live data..."):
-                        ans, tool_log = generate_answer_with_tools(
-                            q,
-                            ctx,
-                            force_tool=True,
-                            allowed_symbols=symbols if symbols else None,
-                        )
-                    render_live_data_cards(tool_log)
-                    st.success(ans)
-                    st.info("No transcript context matched this query, so the result is based on live market data only.")
-                else:
-                    st.warning("No transcript matches found for this query. Try a broader question or relax filters.")
-            else:
+            if ctx:
                 st.markdown("**Retrieved Sources:**")
                 for i, c in enumerate(ctx, 1):
                     text = str(c.get("text", ""))
@@ -273,20 +247,18 @@ if st is not None:
                     ):
                         st.write(text[:800] + ("..." if len(text) > 800 else ""))
 
-                st.markdown("**Answer:**")
-                with st.spinner("Generating..."):
-                    ans = generate_answer(q, ctx)
-                st.success(ans)
+            else:
+                st.warning("No transcript matches found. The agent can still answer using a live-data tool when appropriate.")
 
-                if include_live_data:
-                    with st.spinner("Fetching live data..."):
-                        _, tool_log = generate_answer_with_tools(
-                            q,
-                            ctx,
-                            force_tool=True,
-                            allowed_symbols=symbols if symbols else None,
-                        )
-                    render_live_data_cards(tool_log)
+            st.markdown("**Answer:**")
+            with st.spinner("Analyzing the question and selecting tools..."):
+                ans, tool_log = generate_answer_with_tools(
+                    q,
+                    ctx,
+                    allowed_symbols=symbols if symbols else None,
+                )
+            st.success(ans)
+            render_live_data_cards(tool_log)
 
     with tab_sent:
         st.subheader("FinBERT Sentiment Analysis")

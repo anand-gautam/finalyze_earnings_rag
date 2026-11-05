@@ -9,7 +9,7 @@ This project includes:
 - A Streamlit dashboard for exploring earnings data and asking questions
 - Hybrid retrieval using FAISS + BM25 with reranking
 - Sentiment and topic analysis for earnings call content
-- Optional live market-data augmentation for relevant company questions
+- Agentic live market-data lookup when a question needs current company fundamentals
 - Data preparation and indexing scripts for structured financial text analysis
 
 ## Tech stack
@@ -96,7 +96,7 @@ Use the dashboard to:
 - filter by company, year, topic, and sentiment range
 - ask questions in natural language about earnings discussions
 - inspect retrieved transcript chunks and generated answers
-- optionally include live market data for company fundamentals
+- let the agent decide whether to fetch live fundamentals for current-data questions; historical claims are grounded in retrieved transcripts
 
 ## Notes
 
