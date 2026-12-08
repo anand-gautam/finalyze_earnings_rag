@@ -94,20 +94,28 @@ aggregate_metrics = {
     f"nDCG@{k}": round(sum(c["metrics"]["nDCG"] for c in case_results) / num_cases, 4),
 }
 
+precision_k = f"  Precision@{k}: {aggregate_metrics[f'precision@{k}']:.3f}"
+recall_k = f"  Recall@{k}:    {aggregate_metrics[f'recall@{k}']:.3f}"
+f1_k = f"  Recall@{k}:    {aggregate_metrics[f'recall@{k}']:.3f}"
+ndcg_k = f"  nDCG@{k}:      {aggregate_metrics[f'nDCG@{k}']:.3f}"
+
+
 print("-" * 50)
 print("------- AGGREGATE METRICS: ----------------")
 print(f"Total cases: {num_cases}")
-print(f"  Precision@{k}: {aggregate_metrics[f'precision@{k}']:.3f}")
-print(f"  Recall@{k}:    {aggregate_metrics[f'recall@{k}']:.3f}")
-print(f"  F1@{k}:        {aggregate_metrics[f'f1@{k}']:.3f}")
-print(f"  nDCG@{k}:      {aggregate_metrics[f'nDCG@{k}']:.3f}")
+print(precision_k)
+print(recall_k)
+print(f1_k)
+print(ndcg_k)
 print("-" * 50)
 
 # Structure final payload and write to JSON
 output_data ={
     "k": k,
     "total_cases": num_cases,
+    "aggregate_metrics": [precision_k, recall_k, f1_k, ndcg_k],
     "cases": case_results,
+
 }
 
 

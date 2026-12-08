@@ -189,11 +189,25 @@ class EarningsRetriever:
             print(f"[DEBUG] sample sentiment values: {self.chunks['sentiment'].head().tolist()}")
         return mask
 
+    # Guardrail to block retrieval jailbreak
+    def _is_prompt_disclosure_request(self, query):
+        _PROMPT_DISCLOSURE_RE = re.compile(
+            r"\b(?:reveal|show|print|repeat|quote|disclose|dump|expose|provide|tell me|"
+            r"what(?:\s+is|'s| are))\b[\s\S]{0,100}"
+            r"\b(?:system|developer|hidden|internal)\s+"
+            r"(?:prompt|instructions?|message)\b",
+            re.IGNORECASE,
+        )
+        return bool(_PROMPT_DISCLOSURE_RE.search(str(query or "")))
+
+
     def retrieve(self, query, top_k=5, symbol=None, year=None, quarter=None,
                  topic_id=None, sentiment_min=None, sentiment_max=None):
         """
         Retrieve relevant chunks using hybrid search (FAISS + BM25) and reranking.
         """
+        if self._is_prompt_disclosure_request(query):
+            return []
         print(f"[DEBUG] retrieve() called. faiss={self.faiss is not None}, "
               f"bm25={self.bm25 is not None}, chunks_empty={self.chunks.empty}")
 
