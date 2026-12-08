@@ -1,5 +1,6 @@
 import os
 import pickle
+import re
 import sys
 from pathlib import Path
 
@@ -32,6 +33,73 @@ except ImportError as e:
     CrossEncoder = None
 
 # print(f"[DEBUG] Loading retrieve.py from: {__file__}")
+
+_QUARTER_NAMES = {
+    "first": 1,
+    "1st": 1,
+    "second": 2,
+    "2nd": 2,
+    "third": 3,
+    "3rd": 3,
+    "fourth": 4,
+    "4th": 4,
+}
+
+
+def _extract_quarter_years(query):
+    """Return explicit quarter/year pairs in the order they appear in the query."""
+    text = str(query or "").lower()
+    patterns = (
+        (r"\bq([1-4])\s*(?:of\s*)?((?:19|20)\d{2})\b", (1, 2)),
+        (r"\b((?:19|20)\d{2})\s*q([1-4])\b", (2, 1)),
+        (
+            r"\b(first|second|third|fourth|1st|2nd|3rd|4th)\s+quarter"
+            r"\s+(?:of\s+)?((?:19|20)\d{2})\b",
+            (1, 2),
+        ),
+        (
+            r"\b((?:19|20)\d{2})\s+"
+            r"(first|second|third|fourth|1st|2nd|3rd|4th)\s+quarter\b",
+            (2, 1),
+        ),
+    )
+    matches = []
+    for pattern, group_order in patterns:
+        for match in re.finditer(pattern, text):
+            quarter_value = match.group(group_order[0])
+            year_value = match.group(group_order[1])
+            quarter = (
+                int(quarter_value)
+                if quarter_value.isdigit()
+                else _QUARTER_NAMES.get(quarter_value)
+            )
+            matches.append((match.start(), quarter, int(year_value)))
+
+    periods = []
+    for _, quarter, year in sorted(matches):
+        period = (quarter, year)
+        if period not in periods:
+            periods.append(period)
+    return periods
+
+
+def _extract_quarter_year(query):
+    """Return the first explicit quarter/year pair from the query, if present."""
+    periods = _extract_quarter_years(query)
+    if periods:
+        return periods[0]
+    return None, None
+
+
+def _chunk_key(metadata):
+    """Identify a passage without changing the stable transcript/cache UID."""
+    doc_id = metadata.get("doc_id")
+    chunk_id = metadata.get("chunk_id")
+    if doc_id is None or chunk_id is None:
+        return None
+    return str(doc_id), str(chunk_id)
+
+
 class CrossEncoderCompressor(BaseDocumentCompressor):
     """Reranks documents using a lightweight Cross-Encoder model."""
     top_n: int = 5
@@ -93,7 +161,7 @@ class EarningsRetriever:
         else:
             print("[ERROR] FAISS or BM25 index not found. Run build_index.py first.")
 
-    def _build_filter_mask(self, symbol, year, topic_id, sentiment_min, sentiment_max):
+    def _build_filter_mask(self, symbol, year, quarter, topic_id, sentiment_min, sentiment_max):
         """Create a boolean mask for filtering chunks based on metadata."""
         # if present -> : True | Rest all -> False
         if self.chunks.empty:
@@ -102,15 +170,17 @@ class EarningsRetriever:
         mask = pd.Series(True, index=self.chunks.index)
         if symbol:
             mask &= self.chunks["symbol"] == symbol
-        if year:
+        if year is not None:
             mask &= self.chunks["year"] == int(year)
+        if quarter is not None:
+            mask &= self.chunks["quarter"] == int(quarter)
         if topic_id is not None:
             mask &= self.chunks["topic_id"] == int(topic_id)
         if sentiment_min is not None:
             mask &= self.chunks["sentiment"] >= float(sentiment_min)
         if sentiment_max is not None:
             mask &= self.chunks["sentiment"] <= float(sentiment_max)
-        print(f"[DEBUG] symbol={symbol}, year={year}, topic_id={topic_id}, "
+        print(f"[DEBUG] symbol={symbol}, year={year}, quarter={quarter}, topic_id={topic_id}, "
               f"sentiment_min={sentiment_min}, sentiment_max={sentiment_max}")
         print(f"[DEBUG] mask.sum() = {mask.sum()} / {len(mask)}")
         if not mask.any():
@@ -119,7 +189,7 @@ class EarningsRetriever:
             print(f"[DEBUG] sample sentiment values: {self.chunks['sentiment'].head().tolist()}")
         return mask
 
-    def retrieve(self, query, top_k=5, symbol=None, year=None,
+    def retrieve(self, query, top_k=5, symbol=None, year=None, quarter=None,
                  topic_id=None, sentiment_min=None, sentiment_max=None):
         """
         Retrieve relevant chunks using hybrid search (FAISS + BM25) and reranking.
@@ -131,56 +201,99 @@ class EarningsRetriever:
             print("[DEBUG] EARLY EXIT: indices/chunks not loaded")
             return []
 
-        # 1. Pre-filter using Pandas to get the set of allowed UIDs
-        mask = self._build_filter_mask(symbol, year, topic_id, sentiment_min, sentiment_max)
-        # takes the True mask, omits false. Picks the uuid of True mask, converts to str, converts Series to list
-        allowed_uids = set(self.chunks[mask]["uid"].astype(str).tolist())
-        print(f"[DEBUG] allowed_uids count: {len(allowed_uids)}")
+        if year is None and quarter is None:
+            periods = _extract_quarter_years(query)
+            if len(periods) > 1:
+                # Ensure every requested period gets a result, even if top_k is smaller
+                # than the number of periods.
+                result_count = max(top_k, len(periods))
+                base, remainder = divmod(result_count, len(periods))
+                results = []
+                for index, (period_quarter, period_year) in enumerate(periods):
+                    period_top_k = base + (index < remainder)
+                    results.extend(self.retrieve(
+                        query,
+                        top_k=period_top_k,
+                        symbol=symbol,
+                        year=period_year,
+                        quarter=period_quarter,
+                        topic_id=topic_id,
+                        sentiment_min=sentiment_min,
+                        sentiment_max=sentiment_max,
+                    ))
+                return results
 
-        if not allowed_uids:
+        query_quarter, query_year = _extract_quarter_year(query)
+        if year is None:
+            year = query_year
+        if quarter is None:
+            quarter = query_quarter
+
+        # UID remains the stable transcript/cache key; chunk coordinates identify passages.
+        mask = self._build_filter_mask(
+            symbol, year, quarter, topic_id, sentiment_min, sentiment_max
+        )
+        allowed_chunk_keys = {
+            (str(doc_id), str(chunk_id))
+            for doc_id, chunk_id in self.chunks.loc[mask, ["doc_id", "chunk_id"]].itertuples(
+                index=False, name=None
+            )
+        }
+        print(f"[DEBUG] allowed_chunks count: {len(allowed_chunk_keys)}")
+
+        if not allowed_chunk_keys:
             return []
 
-        # 2. Retrieve candidates from the GLOBAL pre-built FAISS index
-        fetch_k = min(max(top_k * 10, 50), len(self.chunks))
-        faiss_docs = self.faiss.similarity_search(query, k=fetch_k)
-
-        # Filter FAISS results by allowed UIDs
-        faiss_kept = [d for d in faiss_docs if str(d.metadata.get("uid")) in allowed_uids]
+        # Search the full vector index before applying the passage-level scope. Searching
+        # only a small global top-k can otherwise omit every chunk from the requested quarter.
+        index_size = len(self.faiss.index_to_docstore_id)
+        candidate_limit = min(max(top_k * 10, 50), len(allowed_chunk_keys))
+        faiss_docs = self.faiss.similarity_search(
+            query,
+            k=candidate_limit,
+            filter=lambda metadata: _chunk_key(metadata) in allowed_chunk_keys,
+            fetch_k=index_size,
+        )
+        faiss_kept = [
+            doc for doc in faiss_docs if _chunk_key(doc.metadata) in allowed_chunk_keys
+        ]
         print(f"[DEBUG] FAISS: fetched {len(faiss_docs)}, kept {len(faiss_kept)}")
 
-        # 3. Retrieve candidates from the GLOBAL pre-built BM25 index
-        bm25_docs = self.bm25.invoke(query)
-        bm25_kept = [d for d in bm25_docs if str(d.metadata.get("uid")) in allowed_uids]
-        print(f"[DEBUG] BM25: fetched {len(bm25_docs)}, kept {len(bm25_kept)}")
-
-        def _same_symbol_bonus(doc):
-            if not symbol:
-                return 0
-            doc_symbol = str(doc.metadata.get("symbol", "")).upper()
-            return 1 if doc_symbol == str(symbol).upper() else 0
+        # Score the global BM25 corpus, but rank only passages in the requested scope.
+        bm25_scores = self.bm25.vectorizer.get_scores(self.bm25.preprocess_func(query))
+        bm25_ranked = sorted(
+            (
+                (doc, float(score))
+                for doc, score in zip(self.bm25.docs, bm25_scores)
+                if _chunk_key(doc.metadata) in allowed_chunk_keys
+            ),
+            key=lambda item: item[1],
+            reverse=True,
+        )
+        bm25_kept = [doc for doc, _ in bm25_ranked[:candidate_limit]]
+        print(f"[DEBUG] BM25: scoped {len(bm25_ranked)}, kept {len(bm25_kept)}")
 
         # 4. Reciprocal Rank Fusion (RRF) to combine FAISS and BM25 results
         fused_scores = {}
 
         for rank, doc in enumerate(faiss_kept):
-            uid = str(doc.metadata["uid"])
-            fused_scores[uid] = fused_scores.get(uid, 0) + 1 / (rank + 60) + 0.05 * _same_symbol_bonus(doc)  #60 -> smoothing constant; 0.05 -> weight of the symbol bonus
+            key = _chunk_key(doc.metadata)
+            fused_scores[key] = fused_scores.get(key, 0) + 1 / (rank + 60)
 
         for rank, doc in enumerate(bm25_kept):
-            uid = str(doc.metadata["uid"])
-            fused_scores[uid] = fused_scores.get(uid, 0) + 1 / (rank + 60) + 0.05 * _same_symbol_bonus(doc)
+            key = _chunk_key(doc.metadata)
+            fused_scores[key] = fused_scores.get(key, 0) + 1 / (rank + 60)
 
-        ranked_uids = sorted(fused_scores, key=fused_scores.get, reverse=True)[:20]  #computational compromise
+        ranked_chunks = sorted(fused_scores, key=fused_scores.get, reverse=True)[:20]
 
-        # Reconstruct Document objects from the two lists for reranking
-        # Create a lookup dict for quick access
+        # Deduplicate hybrid results by passage coordinates, never by the stable UID.
         doc_lookup = {}
         for d in faiss_kept + bm25_kept:
-            uid = str(d.metadata["uid"])
-            if uid not in doc_lookup:
-                doc_lookup[uid] = d
+            key = _chunk_key(d.metadata)
+            if key not in doc_lookup:
+                doc_lookup[key] = d
 
-        candidates = [doc_lookup[uid] for uid in ranked_uids if uid in doc_lookup]
+        candidates = [doc_lookup[key] for key in ranked_chunks if key in doc_lookup]
 
         if not candidates:
             return []
@@ -203,7 +316,9 @@ class EarningsRetriever:
                 "sentiment_label": m.get("sentiment_label", "neutral"),
                 "topic": m.get("topic_name", "N/A"),
                 "score": round(float(m.get("score", 0.0)), 4),
-                "uid": m.get("uid", "N/A")
+                "uid": m.get("uid", "N/A"),
+                "doc_id": m.get("doc_id", "N/A"),
+                "chunk_id": m.get("chunk_id", "N/A"),
             })
         return results
 

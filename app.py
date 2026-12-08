@@ -6,6 +6,7 @@ Run: streamlit run app.py --server.port 8501
 import json
 import os
 import logging
+import re
 import sys
 
 
@@ -229,6 +230,18 @@ if st is not None:
                     sentiment_max=sent_range[1],
                 )
 
+            st.markdown("**Answer:**")
+            with st.spinner("Analyzing the question and selecting tools..."):
+                ans, tool_log = generate_answer_with_tools(
+                    q,
+                    ctx,
+                    allowed_symbols=symbols if symbols else None,
+                )
+            # st.success(ans)
+            display_answer = re.sub(r"<br\s*/?>", "\n", ans, flags=re.IGNORECASE)
+            st.markdown(display_answer)
+            render_live_data_cards(tool_log)
+
             if ctx:
                 st.markdown("**Retrieved Sources:**")
                 for i, c in enumerate(ctx, 1):
@@ -246,19 +259,8 @@ if st is not None:
                         expanded=(i == 0),
                     ):
                         st.write(text[:800] + ("..." if len(text) > 800 else ""))
-
             else:
                 st.warning("No transcript matches found. The agent can still answer using a live-data tool when appropriate.")
-
-            st.markdown("**Answer:**")
-            with st.spinner("Analyzing the question and selecting tools..."):
-                ans, tool_log = generate_answer_with_tools(
-                    q,
-                    ctx,
-                    allowed_symbols=symbols if symbols else None,
-                )
-            st.success(ans)
-            render_live_data_cards(tool_log)
 
     with tab_sent:
         st.subheader("FinBERT Sentiment Analysis")

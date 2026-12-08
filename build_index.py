@@ -74,7 +74,7 @@ def build_index():
         for i, chunk in enumerate(chunks):
             docs_data.append({
                 "text": chunk,
-                "uid": f"{idx}_i",   # globally unique id (for cache impl)
+                "uid": f"{idx}_{i}",   # Stable transcript/cache key shared by its chunks.
                 "doc_id": idx,
                 "chunk_id": i,
                 "symbol": str(row.get("symbol", "N/A")),

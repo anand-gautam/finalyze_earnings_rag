@@ -76,7 +76,8 @@ SYSTEM_RAG_TOOLS = (
     "insufficient, explicitly say that.\n"
     "4. Cite transcript facts inline as [SYMBOL Q# YYYY] and tool results as [live market data].\n"
     "5. For mixed questions, clearly distinguish historical information from current information.\n"
-    "6. Keep the final answer under 250 words."
+    "6. Keep the final answer under 250 words.\n"
+    "7. Use clean Markdown only: never emit HTML tags such as <br>; put each bullet on its own line using '- '; use ordinary ** for bold; preserve spaces between words and do not duplicate figures."
 )
 
 def generate_answer(query, context):
@@ -95,13 +96,29 @@ def generate_answer(query, context):
     try:
         groq_model = normalize_groq_model_name(os.getenv("GROQ_MODEL", DEFAULT_GROQ_MODEL))
         llm = ChatGroq(model=groq_model, temperature=0.1, groq_api_key=groq_api_key)
+        # prompt = ChatPromptTemplate.from_messages([
+        #     (
+        #         "system",
+        #         "You are an expert financial analyst. Anwer the user's question accurately using ONLY the provided"
+        #         "earnings call context. Cite sources using [SYMBOL Q# YYYY]. If the information is insufficient, missing, or unconfirmed, "
+        #         "state that clearly."
+        #         "Never treat an analyst's assumption, guess, or premise as a fact unless an executive explicitly confirms it in their response."
+        #         "Keep answer under 250 words.",
+        #     ),
+        #     ("human", "Context Excerpts:\n{context}\n\nQuestion: {question}"),
+        # ])
         prompt = ChatPromptTemplate.from_messages([
             (
                 "system",
-                "You are an expert financial analyst. Anwer the user's question accurately using ONLY the provided"
-                "earnings call context. Cite sources using [SYMBOL Q# YYYY]. If the information is insufficient, "
-                "state that clearly."
-                "Keep answer under 250 words.",
+                "You are an expert financial analyst. Answer the user's question accurately using ONLY the provided "
+                "earnings call context. Cite sources using [SYMBOL Q# YYYY]. If the information is insufficient, missing, or unconfirmed, "
+                "state that clearly.\n\n"
+                "Strict Rules:\n"
+                "1. Check Speaker Roles: Distinguish between [ANALYST] questions and [EXECUTIVE] answers (using the speaker introductions at the start of the transcript if role tags are absent). "
+                "If an analyst guesses a detail (e.g., a city, location, or figure) and an executive does not explicitly confirm or repeat it, "
+                "you MUST state that management did not confirm that detail.\n"
+                "2. Synthesize Across the Full Call: Scan later Q&A turns in the transcript for follow-up questions that clarify numbers, rates, or pricing before answering.\n"
+                "3. Keep the answer under 250 words.",
             ),
             ("human", "Context Excerpts:\n{context}\n\nQuestion: {question}"),
         ])
@@ -199,8 +216,8 @@ else:
 #                         "args": tc.function.arguments,
 #                         "result": payload,
 #                     }
-#                 )
 #                 messages.append({
+#                 )
 #                     "role": "tool",
 #                     "tool_call_id": tc.id,
 #                     "content": payload,
@@ -225,30 +242,39 @@ else:
 #         except Exception as e:
 #             return last_text or "(could not synthesize final answer)", tool_log
 
+# def _extract_symbol(query: str, allowed_symbols=None):
+#     text = str(query or "")
+#     upper = text.upper()
+#     matches = re.findall(r"\b[A-Z]{1,6}\.?[A-Z0-9\-]{0,5}\b", upper)
+#
+#     if allowed_symbols:
+#         allowed = {str(s).strip().upper() for s in allowed_symbols if str(s).strip()}
+#         for m in matches:
+#             if m in allowed:
+#                 return m
+#         for m in sorted(allowed):
+#             if re.search(rf"\b{re.escape(m)}\b", upper):
+#                 return m
+#         return None
+#
+#     for m in matches:
+#         if m not in {"AI", "Q", "US", "THE", "ETF", "EPS", "CEO", "CFO"}:
+#             return m
+#
+#     for m in ["MSFT", "AAPL", "NVDA", "DELL", "AMZN", "GOOG", "GOOGL", "META", "BRK-B", "TSLA", "NFLX", "AMD"]:
+#         if re.search(rf"\b{re.escape(m)}\b", upper):
+#             return m
+#     return None
+
 def _extract_symbol(query: str, allowed_symbols=None):
-    text = str(query or "")
-    upper = text.upper()
-    matches = re.findall(r"\b[A-Z]{1,6}\.?[A-Z0-9\-]{0,5}\b", upper)
-
-    if allowed_symbols:
-        allowed = {str(s).strip().upper() for s in allowed_symbols if str(s).strip()}
-        for m in matches:
-            if m in allowed:
-                return m
-        for m in sorted(allowed):
-            if re.search(rf"\b{re.escape(m)}\b", upper):
-                return m
+    if not allowed_symbols:
         return None
-
-    for m in matches:
-        if m not in {"AI", "Q", "US", "THE", "ETF", "EPS", "CEO", "CFO"}:
-            return m
-
-    for m in ["MSFT", "AAPL", "NVDA", "DELL", "AMZN", "GOOG", "GOOGL", "META", "BRK-B", "TSLA", "NFLX", "AMD"]:
-        if re.search(rf"\b{re.escape(m)}\b", upper):
-            return m
-    return None
-
+    allowed = {str(s).strip().upper() for s in allowed_symbols if str(s).strip()}
+    matches = re.findall(
+        r"(?<![A-Za-z0-9])([A-Z]{1,6}(?:[.-][A-Z0-9]{1,6})?)(?![A-Za-z0-9])",
+        str(query or ""),
+    )
+    return next((ticker for ticker in matches if ticker in allowed), None)
 
 def generate_answer_with_tools(query, context, max_tool_rounds=3, allowed_symbols=None):
     """Let the agent decide whether current fundamentals are needed."""
@@ -340,7 +366,7 @@ LIVE_DATA_HINTS = (
     "live price", "current price", "stock price", "share price",
     "market cap", "trailing pe", "forward pe", "p/e", "pe ratio",
     "dividend yield", "valuation", "financial health", "analyst target",
-    "beta", "today", "now", "52-week", "52 week"
+    "beta", "today", "now", "52-week", "52 week", "present day"
 )
 
 NON_LIVE_CONTEXT_HINTS = (
@@ -358,6 +384,7 @@ def needs_live_data(query: str) -> bool:
                                               "financial health", "beta")):
         return False
     return any(h in q for h in LIVE_DATA_HINTS)
+
 
 REACT_PROMPT = """
     You are an equity research assistant. You may use ONE tool.
