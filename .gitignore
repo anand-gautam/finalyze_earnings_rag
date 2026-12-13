@@ -1,0 +1,27 @@
+# Python bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Local environment variables / Secrets
+.env
+
+# PyCharm / IDE files
+.idea/
+
+# Virtual environments (Add this)
+venv/
+.venv/
+env/
+ENV/
+.deepeval/
+
+data/cache/*
+data/eval/*
+data/index/*
+data/raw/*
+data/reports/*
+eval/
+misc/
+textual/
+eval_output/
