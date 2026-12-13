@@ -119,7 +119,7 @@ output_data ={
 }
 
 
-output_file = "data/non_llm_eval_results.json"
+output_file = "non_llm_eval_results.json"
 with open(output_file, "w", encoding="utf-8") as f:
     json.dump(output_data, f, indent=4)
 

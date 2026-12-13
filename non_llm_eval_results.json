@@ -1,0 +1,324 @@
+{
+    "k": 5,
+    "total_cases": 14,
+    "aggregate_metrics": [
+        "  Precision@5: 0.386",
+        "  Recall@5:    0.915",
+        "  f1@5:        0.502",
+        "  nDCG@5:      0.899"
+    ],
+    "cases": [
+        {
+            "case_id": 0,
+            "query": "What were the total bookings signed in the third quarter, and how much did interconnection contribute to that total?",
+            "relevant_chunks": [
+                "0_0"
+            ],
+            "retrieved_chunks": [
+                "0_0",
+                "0_1",
+                "0_16",
+                "0_19",
+                "0_4"
+            ],
+            "metrics": {
+                "precision": 0.2,
+                "recall": 1.0,
+                "nDCG": 1.0,
+                "f1": 0.3333,
+                "hits": 1
+            }
+        },
+        {
+            "case_id": 1,
+            "query": "How were third-quarter bookings for DLR broken down by deal size and geographic region?",
+            "relevant_chunks": [
+                "0_0",
+                "0_1"
+            ],
+            "retrieved_chunks": [
+                "0_0",
+                "0_1",
+                "0_13",
+                "0_16",
+                "0_19"
+            ],
+            "metrics": {
+                "precision": 0.4,
+                "recall": 1.0,
+                "nDCG": 1.0,
+                "f1": 0.5714,
+                "hits": 2
+            }
+        },
+        {
+            "case_id": 2,
+            "query": "How DLR protected its development pipeline from construction cost inflation and supply chain issues in Q3 2021?",
+            "relevant_chunks": [
+                "0_2",
+                "0_5"
+            ],
+            "retrieved_chunks": [
+                "0_2",
+                "0_12",
+                "0_5",
+                "0_4",
+                "0_8"
+            ],
+            "metrics": {
+                "precision": 0.4,
+                "recall": 1.0,
+                "nDCG": 0.9197,
+                "f1": 0.5714,
+                "hits": 2
+            }
+        },
+        {
+            "case_id": 3,
+            "query": "How much did NOC return to shareholders in Q1 2023, and what were the specific details of their share repurchase activity during that quarter?",
+            "relevant_chunks": [
+                "1_1",
+                "1_15"
+            ],
+            "retrieved_chunks": [
+                "1_15",
+                "1_13",
+                "1_1",
+                "1_12",
+                "1_14"
+            ],
+            "metrics": {
+                "precision": 0.4,
+                "recall": 1.0,
+                "nDCG": 0.9197,
+                "f1": 0.5714,
+                "hits": 2
+            }
+        },
+        {
+            "case_id": 4,
+            "query": " What decision did NOC make regarding bidding as a prime contractor on the Air Force's NGAD program in 2023, and why?",
+            "relevant_chunks": [
+                "389_19"
+            ],
+            "retrieved_chunks": [
+                "389_19",
+                "1_3",
+                "1_4",
+                "389_20",
+                "153_13"
+            ],
+            "metrics": {
+                "precision": 0.2,
+                "recall": 1.0,
+                "nDCG": 1.0,
+                "f1": 0.3333,
+                "hits": 1
+            }
+        },
+        {
+            "case_id": 5,
+            "query": "Compare Northrop Grumman (NOC)'s corporate portfolio structure, annual revenue scale, and executive leadership in Q1 2010 versus Q2 2024.",
+            "relevant_chunks": [
+                "300_0",
+                "300_9",
+                "153_0",
+                "153_17",
+                "153_45"
+            ],
+            "retrieved_chunks": [
+                "300_0",
+                "300_10",
+                "300_3",
+                "153_0",
+                "153_45"
+            ],
+            "metrics": {
+                "precision": 0.6,
+                "recall": 0.6,
+                "nDCG": 0.6164,
+                "f1": 0.6,
+                "hits": 3
+            }
+        },
+        {
+            "case_id": 6,
+            "query": "What specific facility and capacity investments has NOC made to support weapons and solid rocket motor demand as detailed in Q1 2023?",
+            "relevant_chunks": [
+                "1_5",
+                "1_23",
+                "1_6"
+            ],
+            "retrieved_chunks": [
+                "1_5",
+                "1_23",
+                "1_44",
+                "1_2",
+                "1_12"
+            ],
+            "metrics": {
+                "precision": 0.4,
+                "recall": 0.6667,
+                "nDCG": 0.7654,
+                "f1": 0.5,
+                "hits": 2
+            }
+        },
+        {
+            "case_id": 7,
+            "query": "What was Microsoft Cloud's total revenue and year-over-year growth rate in Q1 2025?",
+            "relevant_chunks": [
+                "113_3"
+            ],
+            "retrieved_chunks": [
+                "113_3",
+                "113_15",
+                "113_24",
+                "113_20",
+                "113_17"
+            ],
+            "metrics": {
+                "precision": 0.2,
+                "recall": 1.0,
+                "nDCG": 1.0,
+                "f1": 0.3333,
+                "hits": 1
+            }
+        },
+        {
+            "case_id": 8,
+            "query": "What was the net financial impact of the Activision acquisition on Microsoft's total revenue growth, operating income growth, and EPS in Q1 2025?",
+            "relevant_chunks": [
+                "113_16"
+            ],
+            "retrieved_chunks": [
+                "113_16",
+                "113_21",
+                "113_22",
+                "113_18",
+                "113_17"
+            ],
+            "metrics": {
+                "precision": 0.2,
+                "recall": 1.0,
+                "nDCG": 1.0,
+                "f1": 0.3333,
+                "hits": 1
+            }
+        },
+        {
+            "case_id": 9,
+            "query": "Explain the relationship between Microsoft's AI training capital expenditures and inference monetization according to both Satya Nadella and Amy Hood.",
+            "relevant_chunks": [
+                "113_33",
+                "113_42",
+                "113_43",
+                "113_44",
+                "113_30"
+            ],
+            "retrieved_chunks": [
+                "113_44",
+                "113_33",
+                "113_43",
+                "113_42",
+                "113_39"
+            ],
+            "metrics": {
+                "precision": 0.8,
+                "recall": 0.8,
+                "nDCG": 0.8688,
+                "f1": 0.8,
+                "hits": 4
+            }
+        },
+        {
+            "case_id": 10,
+            "query": "How many employees did the major EMEA bank move to remote work using Dell's VDI solution during Q2 FY21? ",
+            "relevant_chunks": [
+                "432_5"
+            ],
+            "retrieved_chunks": [
+                "432_5",
+                "130_9",
+                "432_6",
+                "130_5",
+                "432_20"
+            ],
+            "metrics": {
+                "precision": 0.2,
+                "recall": 1.0,
+                "nDCG": 1.0,
+                "f1": 0.3333,
+                "hits": 1
+            }
+        },
+        {
+            "case_id": 11,
+            "query": "What strategic corporate structure actions did Dell highlight in Q2 FY21 to simplify operations and optimize shareholder value?",
+            "relevant_chunks": [
+                "432_1",
+                "130_21",
+                "432_24"
+            ],
+            "retrieved_chunks": [
+                "432_24",
+                "130_1",
+                "130_21",
+                "432_1",
+                "130_5"
+            ],
+            "metrics": {
+                "precision": 0.6,
+                "recall": 1.0,
+                "nDCG": 0.906,
+                "f1": 0.75,
+                "hits": 3
+            }
+        },
+        {
+            "case_id": 12,
+            "query": "Track the progression of core debt reduction of DELL and its progress toward an investment-grade rating across the three calls (2020 Q3, 2021 Q2, 2021 Q3)",
+            "relevant_chunks": [
+                "22_12",
+                "432_21",
+                "432_22",
+                "130_18"
+            ],
+            "retrieved_chunks": [
+                "22_7",
+                "22_12",
+                "432_22",
+                "432_25",
+                "130_18"
+            ],
+            "metrics": {
+                "precision": 0.6,
+                "recall": 0.75,
+                "nDCG": 0.5925,
+                "f1": 0.6667,
+                "hits": 3
+            }
+        },
+        {
+            "case_id": 13,
+            "query": "How much capital  the U.S. Treasury has invested in Wells Fargo in October 2008, and under what terms?",
+            "relevant_chunks": [
+                "180_9"
+            ],
+            "retrieved_chunks": [
+                "180_9",
+                "180_36",
+                "180_11",
+                "180_30",
+                "199_24"
+            ],
+            "metrics": {
+                "precision": 0.2,
+                "recall": 1.0,
+                "nDCG": 1.0,
+                "f1": 0.3333,
+                "hits": 1
+            }
+        }
+    ]
+}
