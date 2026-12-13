@@ -18,7 +18,6 @@ with sequential execution and rate-limit guardrails to prevent HTTP 429 errors.
 
 import os
 import re
-import sys
 import json
 import time
 import argparse
@@ -195,38 +194,6 @@ class DeterministicEvaluator:
             "grounded_numbers": grounded_count,
             "hallucinated": hallucinated,
         }
-
-    # @classmethod
-    # def check_lexical_groundedness(cls, answer: str, context_chunks: List[str]) -> float:
-    #     """Computes non-stopword lexical containment between answer and context."""
-    #     if not answer or not context_chunks:
-    #         return 0.0
-    #
-    #     stop_words = {
-    #         "the", "a", "an", "and", "or", "in", "on", "at", "to", "for", "with",
-    #         "is", "are", "was", "were", "of", "by", "from", "as", "that", "this",
-    #         "it", "its", "be", "has", "have", "had", "will", "our", "we", "company",
-    #     }
-    #
-    #
-    #
-    #     def tokenize(text):
-    #         words = re.findall(r"\b[a-zA-Z0-9%$\.]+\b", text.lower())
-    #         return {w for w in words if w not in stop_words and len(w) > 1}
-    #
-    #     ans_tokens = tokenize(answer)
-    #     if not ans_tokens:
-    #         return 0.0
-    #
-    #     ctx_tokens = set()
-    #     for c in context_chunks:
-    #         ctx_tokens.update(tokenize(c))
-    #
-    #     overlap = ans_tokens & ctx_tokens
-    #     return round(len(overlap) / len(ans_tokens), 4)
-
-    import re
-    from typing import List
 
     @classmethod
     def check_answer_groundedness(cls, answer: str, context_chunks: List[str], ground_truth: str = "") -> float:
