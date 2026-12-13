@@ -1,14 +1,8 @@
 import os
 import pickle
 import re
-import sys
-from pathlib import Path
 
 import pandas as pd
-
-# ROOT = Path(__file__).resolve().parents[1]
-# if str(ROOT) not in sys.path:
-#     sys.path.insert(0, str(ROOT))
 
 from config import SENT_TRANSFORMER, CROSS_ENCODER
 
@@ -31,8 +25,6 @@ except ImportError as e:
     Document = None
     BaseDocumentCompressor = None
     CrossEncoder = None
-
-# print(f"[DEBUG] Loading retrieve.py from: {__file__}")
 
 _QUARTER_NAMES = {
     "first": 1,
@@ -236,7 +228,6 @@ class EarningsRetriever:
                         sentiment_max=sentiment_max,
                     ))
                 return results
-
         query_quarter, query_year = _extract_quarter_year(query)
         if year is None:
             year = query_year
@@ -335,46 +326,3 @@ class EarningsRetriever:
                 "chunk_id": m.get("chunk_id", "N/A"),
             })
         return results
-
-
-
-
-
-
-
-
-
-
-
-# -- Review for double counting in symbol bonus
-# f a document appears in both faiss_kept and bm25_kept, it receives the 0.05 symbol bonus twice (once in each loop).
-# This means a document matching your target symbol that finished dead-last in both lists would get a total bonus of 0.10. This is mathematically huge—it completely overwrites the pure search results and will force mediocre chunks to the top of your list simply because they matched the stock symbol.
-
-    # # 4. Reciprocal Rank Fusion (RRF) to combine FAISS and BM25 results
-    # fused_scores = {}
-    #
-    # # Loop 1: Accumulate pure RRF from FAISS
-    # for rank, doc in enumerate(faiss_kept):
-    #     uid = str(doc.metadata["uid"])
-    #     fused_scores[uid] = fused_scores.get(uid, 0) + 1 / (rank + 60)
-    #
-    # # Loop 2: Accumulate pure RRF from BM25
-    # for rank, doc in enumerate(bm25_kept):
-    #     uid = str(doc.metadata["uid"])
-    #     fused_scores[uid] = fused_scores.get(uid, 0) + 1 / (rank + 60)
-    #
-    # # Create a single lookup dict for quick access and deduplication
-    # doc_lookup = {}
-    # for d in faiss_kept + bm25_kept:
-    #     uid = str(d.metadata["uid"])
-    #     if uid not in doc_lookup:
-    #         doc_lookup[uid] = d
-    #
-    # # Apply the symbol bonus exactly once per discovered document
-    # for uid, doc in doc_lookup.items():
-    #     if uid in fused_scores:
-    #         fused_scores[uid] += 0.05 * _same_symbol_bonus(doc)
-    #
-    # # Select the top 20 candidates
-    # ranked_uids = sorted(fused_scores, key=fused_scores.get, reverse=True)[:20]
-    # candidates = [doc_lookup[uid] for uid in ranked_uids if uid in doc_lookup]

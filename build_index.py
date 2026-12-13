@@ -14,11 +14,6 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from config import SENT_TRANSFORMER
 
 
-# ROOT = Path(__file__).resolve().parent
-# DATA_DIR = ROOT / "data"
-# RAW_DIR = DATA_DIR / "raw"
-# INDEX_DIR = DATA_DIR / "index"
-
 def build_index():
     if pd is None:
         raise RuntimeError("pandas is required to build the index.")
@@ -93,7 +88,6 @@ def build_index():
     chunks_df.to_csv( "data/index/chunks.csv", index=False)
     print(f"[OK] Total chunks generated: {len(chunks_df)}")
 
-    # print("Building HuggingFace Embeddings ('all-MiniLM-L6-v2')...")
     print(f"Building HuggingFace Embeddings ({SENT_TRANSFORMER})...")
     embeddings = HuggingFaceEmbeddings(model_name=SENT_TRANSFORMER)
 

@@ -97,8 +97,3 @@ def dispatch(name: str, arguments: str | dict) -> Any:
 
     result = get_company_fundamentals(args.get("symbol", ""), bool(args.get("include_income_statement", False)))
     return json.dumps(result, default=str)
-
-
-
-# if __name__ == "__main__":
-#     print(get_company_fundamentals(symbol="MSFT"))

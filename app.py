@@ -7,7 +7,6 @@ import json
 import os
 import logging
 import re
-import sys
 
 
 from config import GROQ_MODEL
@@ -158,26 +157,8 @@ if st is not None:
                 continue
 
             symbol = payload.get("symbol", "N/A")
-            # current_price = payload.get("current_price")
-            # market_cap = payload.get("market_cap")
-            # trailing_pe = payload.get("trailing_pe")
-            # forward_pe = payload.get("forward_pe")
-            # dividend_yield = payload.get("dividend_yield_pct")
-            # revenue_ttm = payload.get("revenue_ttm")
-            # beta = payload.get("beta")
 
             st.caption(f"Source: {symbol} | {tl['tool']}")
-            # c1, c2, c3, c4 = st.columns(4)
-            # c1.metric("Price", f"${current_price:,.2f}" if current_price is not None else "N/A")
-            # c2.metric("Mkt Cap", f"${market_cap:,.0f}" if market_cap is not None else "N/A")
-            # c3.metric("P/E", f"{trailing_pe:.2f}" if trailing_pe is not None else "N/A")
-            # c4.metric("Div Yield", f"{dividend_yield:.2f}%" if dividend_yield is not None else "N/A")
-            #
-            # c5, c6, c7 = st.columns(3)
-            # c5.metric("Revenue (TTM)", f"${revenue_ttm:,.0f}" if revenue_ttm is not None else "N/A")
-            # c6.metric("Forward P/E", f"{forward_pe:.2f}" if forward_pe is not None else "N/A")
-            # c7.metric("Beta", f"{beta:.2f}" if beta is not None else "N/A")
-
             with st.expander("Raw live data JSON"):
                 st.json(payload)
 
@@ -237,7 +218,6 @@ if st is not None:
                     ctx,
                     allowed_symbols=symbols if symbols else None,
                 )
-            # st.success(ans)
             display_answer = re.sub(r"<br\s*/?>", "\n", ans, flags=re.IGNORECASE)
             st.markdown(display_answer)
             render_live_data_cards(tool_log)

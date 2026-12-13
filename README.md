@@ -50,7 +50,7 @@ python -m venv .venv
 ### 2. Install dependencies
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements_old.txt
 ```
 
 ### 3. Configure environment variables

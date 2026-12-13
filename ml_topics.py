@@ -2,21 +2,10 @@ import os
 import re
 import argparse
 import hashlib
-import sys
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
-# from bertopic import BERTopic
-# from bertopic.representation import KeyBERTInspired
-# from umap import UMAP
 from sentence_transformers import SentenceTransformer
-# from sklearn.feature_extraction.text import CountVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
-
-# ROOT = Path(__file__).resolve().parents[1]
-# if str(ROOT) not in sys.path:
-#     sys.path.insert(0, str(ROOT))
 
 from config import SENT_TRANSFORMER
 
@@ -34,8 +23,6 @@ ZERO_SHOT_TOPICS = [
     "partnership alliance collaboration ecosystem",
     "hiring talent employee leadership retention",
 ]
-#
-# # Boilerplate patterns to strip from earnings call transcripts
 BOILERPLATE_PATTERNS = re.compile(
     r"(?:"
     r"(?:i'?m|my name is|this is)\s+.{0,50}(?:president|ceo|cfo|chief|officer|director|controller)"
@@ -47,9 +34,9 @@ BOILERPLATE_PATTERNS = re.compile(
     r")",
     re.IGNORECASE,
 )
-#
 MIN_CHUNK_LEN = 120
-#
+
+
 def clean_paragraph(text: str) -> str|None:
     # clean paragraph; return None if boilerplate is too short
     text = text.strip().replace("\n", " ")
@@ -123,20 +110,6 @@ def get_topic_name(topic_id: int) -> str:
     except IndexError:
         return f"Topic {topic_id}"
 
-# def classify_chunks(docs: list, labels: list, model_name: str, top_k: int = 2):
-#     emb_model = SentenceTransformer(model_name)
-#
-#     # Chunk texts are long; truncate so the encoder isn't diluted by boilerplate tail
-#     doc_vecs = emb_model.encode(docs, batch_size=32, show_progress_bar=True,
-#                                  truncate_dim=None)
-#     label_vecs = emb_model.encode(labels, batch_size=32)
-#
-#     sims = cosine_similarity(doc_vecs, label_vecs)          # (n_docs, n_labels)
-#     best = sims.argmax(axis=1)
-#     margin = np.sort(sims, axis=1)[:, -1] - np.sort(sims, axis=1)[:, -2]
-#
-#     return best, sims, margin
-
 def classify_chunks(docs, labels, model_name):
     doc_vecs = get_cached_embeddings(docs, model_name)
     label_vecs = get_cached_embeddings(labels, model_name)
@@ -146,46 +119,6 @@ def classify_chunks(docs, labels, model_name):
     best = sims.argmax(axis=1)
     margin = np.sort(sims, axis=1)[:, -1] - np.sort(sims, axis=1)[:, -2]
     return best, sims, margin
-
-# # ------------ DIAGNOSE EMBEDDINGS --------------------
-# def diagnose_embeddings():
-#     """Print diagnostic info about embeddings & zero-shot label separation."""
-#     from sentence_transformers import SentenceTransformer
-#     from sklearn.metrics.pairwise import cosine_similarity
-#     import numpy as np
-#
-#     print("\n" + "=" * 60)
-#     print("DIAGNOSTIC: embedding model + zero-shot labels")
-#     print("=" * 60)
-#
-#     emb = SentenceTransformer(SENT_TRANSFORMER)
-#     print("MODEL:", type(emb).__name__, "| dim =", emb.get_sentence_embedding_dimension())
-#
-#     # 1. Do unrelated sentences actually separate?
-#     probe = [
-#         "Revenue grew 12 percent year over year.",
-#         "We are hiring 400 engineers this quarter.",
-#         "Our data center campus adds 64 megawatts of capacity.",
-#     ]
-#     v = emb.encode(probe)
-#     print("\nPROBE SIMILARITY (want ~0.3-0.7 off-diagonal, NOT 1.000):")
-#     print(np.round(cosine_similarity(v), 3))
-#
-#     # 2. Are the 13 topic labels distinguishable?
-#     tv = emb.encode(ZERO_SHOT_TOPICS)
-#     print("\nLABEL SIMILARITY MATRIX (watch for ~1.0 everywhere):")
-#     print(np.round(cosine_similarity(tv), 3))
-#
-#     # 3. What does each probe get assigned to? This mimics BERTopic's argmax.
-#     print("\nASSIGNMENT CHECK:")
-#     for p in probe:
-#         s = cosine_similarity(emb.encode([p]), tv)[0]
-#         best = int(s.argmax())
-#         print(f"{best:>2}  {ZERO_SHOT_TOPICS[best]:<50} {np.round(s, 3)}")
-#
-#     print("=" * 60 + "\n")
-#
-
 
 def main():
     parser = argparse.ArgumentParser(description="Classify earnings calls into predefined topics")
@@ -200,11 +133,9 @@ def main():
     print("Generating paragraph chunks...")
     chunk_df = build_chunks(df)
 
-    #---------- diagnostic ------------------
     print(f"Transcripts: {len(df)}, Chunks: {len(chunk_df)}")
     print("Chunks per transcript:", chunk_df["original_index"].value_counts().describe())
     print("Non-empty remarks:", (df["prepared_remarks"].astype(str).str.len() > 200).sum())
-    # -----------------------------------------
 
     if len(chunk_df) < 15:
         print("[WARNING] Too few chunks.")
@@ -221,7 +152,6 @@ def main():
         chunk_df["margin"] = margin
 
         # Optional: drop weak assignments so they don't pollute the vote
-        # MIN_CONF = 0.15
         MIN_CONF = 0.05
         strong = chunk_df[chunk_df["confidence"] >= MIN_CONF].copy()
         print(f"\nChunks kept after confidence filter: {len(strong)}/{len(chunk_df)}")
@@ -237,7 +167,6 @@ def main():
 
         def second_topic(series):
             c = series.value_counts()
-            # return c.index[1] if len(c) >= 2 else -1
             if len(c) >= 2:
                 return c.index[1]
             if len(c) == 1:
@@ -266,5 +195,4 @@ def main():
     df.to_csv("data/raw/with_topics.csv", index=False)
 
 if __name__ == "__main__":
-    # diagnose_embeddings()
     main()

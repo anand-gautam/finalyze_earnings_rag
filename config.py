@@ -1,7 +1,6 @@
 GROQ_MODEL='openai/gpt-oss-20b'
 NLP_MODEL="ProsusAI/finbert"
 SENT_TRANSFORMER = "all-MiniLM-L6-v2"
-# SENT_TRANSFORMER="paraphrase-multilingual-MiniLM-L12-v2"
 CROSS_ENCODER="cross-encoder/ms-marco-MiniLM-L-6-v2"
 
 # --- Configuration (free-tier Groq models only) ---

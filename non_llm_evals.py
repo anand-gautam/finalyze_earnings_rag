@@ -38,33 +38,33 @@ def cosine_similarity(left, right):
     return dot_product / denominator if denominator else 0.0
 
 # Select a diverse top-k ranking from retrieved candidates.
-def mmr_rerank(query, results, embeddings, k, lambda_mult=0.7):
-  if k < 1:
-      raise ValueError("k must be >= 1")
-  if not 0 <= lambda_mult <= 1:
-      raise ValueError("lambda_mult must be between 0 and 1")
-  if not results:
-      return []
-  query_vector = embeddings.embed_query(query)
-  doc_vectors = embeddings.embed_documents([item["text"] for item in results])
-  query_similarities = [
-      cosine_similarity(query_vector, vector) for vector in doc_vectors
-  ]
-  selected = []
-  remaining = list(range(len(results)))
-  while remaining and len(selected) < k:
-      def mmr_score(candidate):
-          diversity_penalty = max(
-              (cosine_similarity(doc_vectors[candidate], doc_vectors[index])
-              for index in selected), default=0.0,
-          )
-          return (
-              lambda_mult * query_similarities[candidate] - (1 - lambda_mult) * diversity_penalty,
-          )
-      best = max(remaining, key=mmr_score)
-      selected.append(best)
-      remaining.remove(best)
-  return [results[index] for index in selected]
+# def mmr_rerank(query, results, embeddings, k, lambda_mult=0.7):
+#   if k < 1:
+#       raise ValueError("k must be >= 1")
+#   if not 0 <= lambda_mult <= 1:
+#       raise ValueError("lambda_mult must be between 0 and 1")
+#   if not results:
+#       return []
+#   query_vector = embeddings.embed_query(query)
+#   doc_vectors = embeddings.embed_documents([item["text"] for item in results])
+#   query_similarities = [
+#       cosine_similarity(query_vector, vector) for vector in doc_vectors
+#   ]
+#   selected = []
+#   remaining = list(range(len(results)))
+#   while remaining and len(selected) < k:
+#       def mmr_score(candidate):
+#           diversity_penalty = max(
+#               (cosine_similarity(doc_vectors[candidate], doc_vectors[index])
+#               for index in selected), default=0.0,
+#           )
+#           return (
+#               lambda_mult * query_similarities[candidate] - (1 - lambda_mult) * diversity_penalty,
+#           )
+#       best = max(remaining, key=mmr_score)
+#       selected.append(best)
+#       remaining.remove(best)
+#   return [results[index] for index in selected]
 
 
 
@@ -96,7 +96,7 @@ aggregate_metrics = {
 
 precision_k = f"  Precision@{k}: {aggregate_metrics[f'precision@{k}']:.3f}"
 recall_k = f"  Recall@{k}:    {aggregate_metrics[f'recall@{k}']:.3f}"
-f1_k = f"  Recall@{k}:    {aggregate_metrics[f'recall@{k}']:.3f}"
+f1_k = f"  f1@{k}:        {aggregate_metrics[f'f1@{k}']:.3f}"
 ndcg_k = f"  nDCG@{k}:      {aggregate_metrics[f'nDCG@{k}']:.3f}"
 
 

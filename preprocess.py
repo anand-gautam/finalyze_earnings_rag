@@ -7,56 +7,6 @@ import numpy as np
 import pandas as pd
 
 
-
-# def parse_structured(content):
-#     """Split structured_content into prepared_remarks and qa sections."""
-#     if content is None:
-#         return "", ""
-#
-#     if isinstance(content, np.ndarray):
-#         segments = content.tolist()
-#     elif isinstance(content, list):
-#         segments = content
-#     elif isinstance(content, str) and content.strip():
-#         try:
-#             segments = json.loads(content)
-#         except Exception:
-#             return content, ""
-#     else:
-#         return "", ""
-#
-#     if not isinstance(segments, list):
-#         return "", ""
-#
-#     prepared, qa = [], []
-#     in_qa = False
-#
-#     for seg in segments:
-#         if isinstance(seg, dict):
-#             speaker = str(seg.get("speaker", "") or "").lower()
-#             text = str(seg.get("text", "") or "").strip()
-#         else:
-#             continue
-#
-#         if not text:
-#             continue
-#
-#         if any(k in speaker for k in ["operator", "host"]):
-#             continue
-#
-#         if "analyst" in speaker or "question" in speaker or "q:" in speaker:
-#             in_qa = True
-#         elif any(k in speaker for k in ["ceo", "cfo", "president", "chief", "executive", "management"]):
-#             in_qa = False
-#
-#         if in_qa:
-#             qa.append(f"{seg.get('speaker', 'Analyst')}: {text}")
-#         else:
-#             prepared.append(f"{seg.get('speaker', 'Management')}: {text}")
-#
-#     return " ".join(prepared), " ".join(qa)
-
-
 def parse_structured(content):
     """
     Robust split of structured_content into prepared_remarks and qa sections.
@@ -128,9 +78,6 @@ def main():
     parser = argparse.ArgumentParser(description="Preprocess earnings call transcripts.")
     parser.add_argument("--sample", type=int, default=500, help="Number of transcripts to sample (0 for all). Default: 500.")
     args = parser.parse_args()
-
-    # if pd is None:
-    #     raise RuntimeError("pandas is required to preprocess transcripts.")
 
     raw_path = "data/raw/transcripts.parquet"
     if not os.path.exists(raw_path):
