@@ -183,7 +183,7 @@ if st is not None:
 
     tab_names = ["💬 Ask", "📈 Sentiment", "🔍 Explorer"]
     if show_perf_stats:
-        tab_names.append("⚡ Performance")
+        tab_names.append("⚡ Perf Stats per Request")
     tabs = st.tabs(tab_names)
     tab_chat, tab_sent, tab_exp = tabs[:3]
     tab_perf = tabs[3] if show_perf_stats else None

@@ -1,4 +1,4 @@
-"""Per-request performance and token-usage tracking for live queries."""
+"""Per-request performance and token-usage tracking for live user-queries."""
 from threading import Lock
 
 from langchain_core.callbacks import BaseCallbackHandler
