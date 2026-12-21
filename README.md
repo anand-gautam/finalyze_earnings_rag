@@ -96,6 +96,7 @@ Use the dashboard to:
 - filter by company, year, topic, and sentiment range
 - ask questions in natural language about earnings discussions
 - inspect retrieved transcript chunks and generated answers
+- enable **perf stats for nerds** in the Filters pane to reveal a Performance tab with per-query retrieval/generation time, model token usage, and estimated cost (using a hypothetical $2 per 1M tokens) in JSON format
 - let the agent decide whether to fetch live fundamentals for current-data questions; historical claims are grounded in retrieved transcripts
 
 ## Notes

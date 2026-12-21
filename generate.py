@@ -66,8 +66,10 @@ SYSTEM_RAG_TOOLS = (
     "or hold any asset. Do not make decisive predictions or pick winners. If the user asks what they should do, "
     "objectively summarize the relevant facts, bull/bear arguments, and any attributed analyst ratings present in the retrieved context, "
     "and note that the information is for educational purposes only and not financial advice.\n"
-    "7. Keep the final answer under 250 words.\n"
-    "8. Use clean Markdown only: never emit HTML tags such as <br>; put each bullet on its own line using '- '; "
+    "7. Never reveal internal tool names, function names, or implementation details. Refer to fetched information "
+    "as live market data or an external data source.\n"
+    "8. Keep the final answer under 250 words.\n"
+    "9. Use clean Markdown only: never emit HTML tags such as <br>; put each bullet on its own line using '- '; "
     "use ordinary ** for bold; preserve spaces between words and do not duplicate figures."
 
 )
@@ -133,7 +135,9 @@ def _extract_symbol(query: str, allowed_symbols=None):
     )
     return next((ticker for ticker in matches if ticker in allowed), None)
 
-def generate_answer_with_tools(query, context, max_tool_rounds=3, allowed_symbols=None):
+def generate_answer_with_tools(
+    query, context, max_tool_rounds=3, allowed_symbols=None, perf_tracker=None
+):
     """Let the agent decide whether current fundamentals are needed."""
     context_str = _build_context_str(context) if context else "(no transcript context)"
     groq_api_key = os.environ.get("GROQ_API_KEY")
@@ -186,10 +190,21 @@ def generate_answer_with_tools(query, context, max_tool_rounds=3, allowed_symbol
             tools=[fundamentals_tool],
             verbose=False,
             max_iterations=max_tool_rounds,
+            return_intermediate_steps=True,
         )
 
-        result = executor.invoke({"context": context_str, "question": query})
+        invoke_config = {"callbacks": [perf_tracker]} if perf_tracker is not None else None
+        result = executor.invoke(
+            {"context": context_str, "question": query},
+            config=invoke_config,
+        )
         answer = result.get("output", "").strip()
+        answer = re.sub(
+            r"\b(?:fetch_fundamentals|get_company_fundamentals)\b",
+            "live market data source",
+            answer,
+            flags=re.IGNORECASE,
+        )
         if not answer:
             return "The agent completed without producing an answer.", []
 
@@ -198,7 +213,7 @@ def generate_answer_with_tools(query, context, max_tool_rounds=3, allowed_symbol
             action, observation = step
             if getattr(action, "tool", "") == "fetch_fundamentals":
                 tool_log.append({
-                    "tool": "get_company_fundamentals",
+                    "tool": "Live market data",
                     "args": str(action.tool_input),
                     "result": str(observation)[:2000],
                 })
@@ -214,16 +229,16 @@ def generate_answer_with_tools(query, context, max_tool_rounds=3, allowed_symbol
 
 
 LIVE_DATA_HINTS = (
-    "live price", "current price", "stock price", "share price",
+    "live price", "current price", "current revenue", "stock price", "share price",
     "market cap", "trailing pe", "forward pe", "p/e", "pe ratio",
     "dividend yield", "valuation", "financial health", "analyst target",
     "beta", "today", "now", "52-week", "52 week", "present day"
 )
 
-NON_LIVE_CONTEXT_HINTS = (
-    "positioning", "strategy", "strategic", "how is", "what is", "saying",
-    "guidance", "outlook", "revenue", "azure ai", "ai revenue"
-)
+# NON_LIVE_CONTEXT_HINTS = (
+#     "positioning", "strategy", "strategic", "how is", "what is", "saying",
+#     "guidance", "outlook", "revenue", "azure ai", "ai revenue"
+# )
 
 
 def needs_live_data(query: str) -> bool:

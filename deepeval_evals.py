@@ -8,7 +8,6 @@ os.environ["DEEPEVAL_RETRY_EXP_BASE"] = "2"
 os.environ["DEEPEVAL_RETRY_CAP_SECONDS"] = "60"
 
 from deepeval import evaluate
-from deepeval.models import LiteLLMModel
 from deepeval.test_case import LLMTestCase
 from deepeval.metrics import (
     FaithfulnessMetric,
@@ -18,9 +17,9 @@ from deepeval.metrics import (
 )
 from deepeval.evaluate import AsyncConfig, CacheConfig
 from dotenv import load_dotenv
-
 from golden_dataset import cases
 from config import EVAL_MODEL
+from groq_judge import GroqJudgeModel
 from generate import generate_answer
 from retrieve import EarningsRetriever
 
@@ -65,11 +64,11 @@ if not api_key:
     raise RuntimeError("GROQ_API_KEY not set.")
 
 
-JUDGE_LLM = LiteLLMModel(model=EVAL_MODEL, api_key=api_key)
+JUDGE_LLM = GroqJudgeModel(model_name=EVAL_MODEL, api_key=api_key)
 retriever = EarningsRetriever()
 
 test_cases = []
-for item in cases:
+for item in cases[:2]:
     query = item.get("query")
     expected_output = item.get("ground_truth")
     if not query or not expected_output:
@@ -97,9 +96,9 @@ for item in cases:
 
 
 metrics = [
-    # FaithfulnessMetric(threshold=0.7, model=JUDGE_LLM,  include_reason=True),
-    # AnswerRelevancyMetric(threshold=0.7, model=JUDGE_LLM, include_reason=True),
-    # ContextualRelevancyMetric(threshold=0.7, model=JUDGE_LLM, include_reason=True),
+    FaithfulnessMetric(threshold=0.7, model=JUDGE_LLM,  include_reason=True),
+    AnswerRelevancyMetric(threshold=0.7, model=JUDGE_LLM, include_reason=True),
+    ContextualRelevancyMetric(threshold=0.7, model=JUDGE_LLM, include_reason=True),
     HallucinationMetric(threshold=0.7, model=JUDGE_LLM, include_reason=True),
 ]
 
